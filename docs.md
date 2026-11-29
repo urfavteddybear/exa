@@ -78,7 +78,7 @@ docker compose up -d
 To run a locally modified build instead, tag it with the same name before starting: `docker build -t ghcr.io/urfavteddybear/exa:latest . && docker compose up -d`.
 
 The compose file is hardened:
-- Binds to `127.0.0.1:8080:8080` (loopback only, designed to sit behind a TLS reverse proxy)
+- Publishes `8080:8080` on all host interfaces. Behind a TLS reverse proxy on the same host, change it to `"127.0.0.1:8080:8080"` so Exa is reachable only through the proxy.
 - Read-only root filesystem (`read_only: true`) with writable `/tmp` (`tmpfs`) and `/data`
 - Drops all Linux capabilities except `CHOWN`, `SETUID` and `SETGID`, and sets `no-new-privileges:true`
 - Enables `net.ipv4.ping_group_range: "0 65535"` so ICMP `ping` monitors work using unprivileged datagram sockets without `CAP_NET_RAW`, alongside `iputils-ping` in the runtime image
