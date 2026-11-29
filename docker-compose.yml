@@ -4,8 +4,7 @@ services:
     image: ghcr.io/urfavteddybear/exa:latest
     container_name: exa
     ports:
-      # Bind to loopback behind a TLS reverse proxy. Use "8080:8080" only for direct LAN or host exposure.
-      - "127.0.0.1:8080:8080"
+      - "8080:8080"
     volumes:
       # Docker creates ./data on first start; the entrypoint hands it to the non-root exa user.
       - ./data:/data
@@ -23,7 +22,9 @@ services:
       - no-new-privileges:true
     sysctls:
       # Allow unprivileged ICMP datagram sockets for ping monitors without CAP_NET_RAW.
-      net.ipv4.ping_group_range: "0 2147483647"
+      # Kept within 0-65535 so it is also accepted inside unprivileged LXC/user namespaces,
+      # where the kernel rejects GIDs that aren't mapped (the usual map is 65536 IDs).
+      net.ipv4.ping_group_range: "0 65535"
     environment:
       PORT: "8080"
       DATA_DIR: /data

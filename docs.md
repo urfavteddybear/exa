@@ -81,7 +81,7 @@ The compose file is hardened:
 - Binds to `127.0.0.1:8080:8080` (loopback only, designed to sit behind a TLS reverse proxy)
 - Read-only root filesystem (`read_only: true`) with writable `/tmp` (`tmpfs`) and `/data`
 - Drops all Linux capabilities except `CHOWN`, `SETUID` and `SETGID`, and sets `no-new-privileges:true`
-- Enables `net.ipv4.ping_group_range: "0 2147483647"` so ICMP `ping` monitors work using unprivileged datagram sockets without `CAP_NET_RAW`, alongside `iputils-ping` in the runtime image
+- Enables `net.ipv4.ping_group_range: "0 65535"` so ICMP `ping` monitors work using unprivileged datagram sockets without `CAP_NET_RAW`, alongside `iputils-ping` in the runtime image
 
 #### Data directory and permissions
 
@@ -105,7 +105,8 @@ Edit `docker-compose.yml` for your public domain and proxy setup:
 ```
 
 Note on `ping` monitors:
-- With bridge networking (default in `docker-compose.yml`), `net.ipv4.ping_group_range: "0 2147483647"` allows unprivileged `udp4`/`udp6` ICMP sockets inside the container.
+- With bridge networking (default in `docker-compose.yml`), `net.ipv4.ping_group_range: "0 65535"` allows unprivileged `udp4`/`udp6` ICMP sockets inside the container.
+- Docker inside an unprivileged LXC container (e.g. Proxmox) runs in a user namespace that usually maps only 65536 IDs. The kernel rejects a `ping_group_range` that names unmapped GIDs (`failed to write sysctl net.ipv4.ping_group_range ... invalid argument`), which is why the range stops at 65535. If your LXC maps fewer IDs, lower the upper bound to fit, or remove the `sysctls` block and use `cap_add: [NET_RAW]`.
 - If you switch to `network_mode: host` or deploy on a runtime that blocks container `sysctls`, remove the `sysctls` block and grant `cap_add: [NET_RAW]` instead.
 
 ---

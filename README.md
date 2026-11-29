@@ -63,7 +63,7 @@ Exa reads configuration from environment variables or matching CLI flags (`-port
 - Prometheus `/metrics` returns `401` until you configure `metrics_token` in Admin Settings.
 - Public status page subscriptions (`allow_subscriptions`) are disabled by default; enable them in Admin Settings when you want visitors to subscribe via email or HTTPS webhook. Email subscriptions need `BASE_URL` and an enabled email channel, and stay inactive until the visitor clicks the confirmation link; unconfirmed sign-ups are removed after 24 hours.
 - `docker-compose.yml` binds to `127.0.0.1:8080`, drops all Linux capabilities, sets `no-new-privileges:true`, and mounts the root filesystem read-only with `/data` and `/tmp` writable.
-- `docker-compose.yml` sets `net.ipv4.ping_group_range: "0 2147483647"` so unprivileged ICMP ping monitors work without `CAP_NET_RAW`. If you deploy with `network_mode: host` or in a runtime that restricts container `sysctls`, grant `cap_add: [NET_RAW]` instead.
+- `docker-compose.yml` sets `net.ipv4.ping_group_range: "0 65535"` so unprivileged ICMP ping monitors work without `CAP_NET_RAW`. The range stays within 65535 so Docker inside an unprivileged LXC container accepts it. If you deploy with `network_mode: host` or in a runtime that restricts container `sysctls`, grant `cap_add: [NET_RAW]` instead.
 
 ## Reverse Proxy
 
