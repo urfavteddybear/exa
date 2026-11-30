@@ -46,7 +46,7 @@ Open `http://127.0.0.1:8080/setup` to complete initial setup. Update later with 
 
 ## Configuration
 
-Exa reads configuration from environment variables or matching CLI flags (`-port`, `-host`, `-data-dir`, `-base-url`, `-version`).
+Exa reads configuration from environment variables or matching CLI flags (`-port`, `-host`, `-data-dir`, `-base-url`, `-cors-allowed-origins`, `-version`).
 
 | Variable | Default | Description |
 |---|---|---|
@@ -56,6 +56,7 @@ Exa reads configuration from environment variables or matching CLI flags (`-port
 | `BASE_URL` | auto-detected from request | Public base URL used in feeds, push URLs, and subscription confirm/unsubscribe links; required for public email subscriptions |
 | `COOKIE_SECURE` | `false` (`true` if `BASE_URL` uses `https://`) | Set `Secure` flag on `exa_session` cookies |
 | `TRUST_PROXY` | `false` | Trust `X-Forwarded-For` (rightmost entry) and `X-Forwarded-Proto` headers; enable only behind a reverse proxy |
+| `CORS_ALLOWED_ORIGINS` | empty (CORS off) | Lets browser JavaScript on other sites read the public read-only endpoints (status, incidents, feeds, badges, health, stream). Comma-separated exact origins such as `https://portfolio.example,https://www.portfolio.example`, or `*` for any site. Admin, login and write endpoints never send CORS headers |
 
 ## Security Defaults
 

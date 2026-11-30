@@ -27,6 +27,7 @@ Settings can be supplied via environment variables or CLI flags (CLI flags overr
 | `BASE_URL` | `-base-url` | Auto-detected from request | Public base URL written into RSS/Atom feeds, push URLs, and subscription confirm/unsubscribe links (required for public email subscriptions); persisted to `base_url` setting on startup when set |
 | `COOKIE_SECURE` | none | `true` if `BASE_URL` starts with `https://`, else `false` | Forces `Secure` attribute on the `exa_session` cookie |
 | `TRUST_PROXY` | none | `false` | Reads client IP from the rightmost `X-Forwarded-For` entry and scheme from `X-Forwarded-Proto`; enable only behind a reverse proxy |
+| `CORS_ALLOWED_ORIGINS` | `-cors-allowed-origins` | empty (CORS off) | Browser origins allowed to read the public read-only endpoints (see "Cross-origin (CORS) access" in the API reference). Comma-separated exact origins (`https://portfolio.example,https://www.portfolio.example`; scheme and host must match, `www` counts as a different origin) or `*` for any site |
 | none | `-version` | `false` | Prints version and exits |
 
 ### Instance Settings (`settings` table)
@@ -249,6 +250,25 @@ All JSON API errors use the format:
 Authenticated endpoints accept either:
 - Session cookie (`Cookie: exa_session=...`)
 - Bearer API key (`Authorization: Bearer exa_...`)
+
+### Cross-origin (CORS) access
+
+To fetch status data from browser JavaScript on another site (for example a portfolio page), set `CORS_ALLOWED_ORIGINS`. It applies only to these public, read-only endpoints:
+
+- `GET /api/v1/health`
+- `GET /api/v1/status`, `/api/v1/status/{slug}`, `/api/v1/status/{slug}/incidents`
+- `GET /api/v1/status/feed.rss|feed.atom`, `/api/v1/status/{slug}/feed.rss|feed.atom`
+- `GET /api/v1/badge/{slug}/...`
+- `GET /api/v1/stream` (Server-Sent Events)
+
+With an allowlist, Exa echoes the matching `Origin` in `Access-Control-Allow-Origin` and sends `Vary: Origin`; other origins get no CORS header and the browser blocks the read. With `*`, every origin is allowed. `Access-Control-Allow-Credentials` is never sent, so cross-origin requests can't use a session cookie: private status pages stay hidden, and admin, login and write endpoints are never readable cross-origin.
+
+```js
+const res = await fetch("https://status.example.com/api/v1/status/default");
+const { overall_status, overall_label } = await res.json();
+```
+
+Badges loaded with `<img>` and requests made from your own server don't need CORS at all.
 
 ### 5.1 Health, Push, Stream, Metrics, Badges & Feeds
 

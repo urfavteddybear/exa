@@ -31,4 +31,6 @@ services:
       TRUST_PROXY: "false"
       # BASE_URL: https://status.example.com
       # COOKIE_SECURE: "true" # Enabled automatically when BASE_URL starts with https://
+      # Let browser JS on these sites read public status data; use "*" for any site.
+      # CORS_ALLOWED_ORIGINS: https://portfolio.example,https://www.portfolio.example
     restart: unless-stopped

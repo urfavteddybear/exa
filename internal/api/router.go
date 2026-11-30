@@ -34,6 +34,8 @@ type RouterConfig struct {
 	Version    string
 	StartedAt  time.Time
 	TrustProxy bool
+	// CORSAllowedOrigins applies only to public read-only endpoints: "" off, "*" any, or a comma list.
+	CORSAllowedOrigins string
 }
 
 type router struct {
@@ -66,23 +68,25 @@ func NewRouter(cfg RouterConfig) http.Handler {
 		lookupIP:         net.DefaultResolver.LookupIP,
 	}
 	mux := http.NewServeMux()
+	// Cross-origin reads are allowed only on public, read-only endpoints (see CORSAllowedOrigins).
+	cors := parseCORSOrigins(cfg.CORSAllowedOrigins).wrap
 
 	// Health, push, feeds, badges, metrics, and SSE.
-	mux.HandleFunc("GET /api/v1/health", rt.handleHealth)
+	mux.HandleFunc("GET /api/v1/health", cors(rt.handleHealth))
 	mux.HandleFunc("GET /api/v1/push/{token}", rt.handlePush)
 	mux.HandleFunc("POST /api/v1/push/{token}", rt.handlePush)
-	mux.HandleFunc("GET /api/v1/stream", rt.handleSSE)
+	mux.HandleFunc("GET /api/v1/stream", cors(rt.handleSSE))
 	mux.HandleFunc("GET /metrics", rt.handleMetrics)
 
-	mux.HandleFunc("GET /api/v1/badge/{slug}/status", rt.handleBadgeStatus)
-	mux.HandleFunc("GET /api/v1/badge/{slug}/status.svg", rt.handleBadgeStatus)
-	mux.HandleFunc("GET /api/v1/badge/{slug}/uptime", rt.handleBadgeUptime)
-	mux.HandleFunc("GET /api/v1/badge/{slug}/uptime.svg", rt.handleBadgeUptime)
+	mux.HandleFunc("GET /api/v1/badge/{slug}/status", cors(rt.handleBadgeStatus))
+	mux.HandleFunc("GET /api/v1/badge/{slug}/status.svg", cors(rt.handleBadgeStatus))
+	mux.HandleFunc("GET /api/v1/badge/{slug}/uptime", cors(rt.handleBadgeUptime))
+	mux.HandleFunc("GET /api/v1/badge/{slug}/uptime.svg", cors(rt.handleBadgeUptime))
 
-	mux.HandleFunc("GET /api/v1/status/feed.rss", rt.handleRSSDefault)
-	mux.HandleFunc("GET /api/v1/status/feed.atom", rt.handleAtomDefault)
-	mux.HandleFunc("GET /api/v1/status/{slug}/feed.rss", rt.handleRSSBySlug)
-	mux.HandleFunc("GET /api/v1/status/{slug}/feed.atom", rt.handleAtomBySlug)
+	mux.HandleFunc("GET /api/v1/status/feed.rss", cors(rt.handleRSSDefault))
+	mux.HandleFunc("GET /api/v1/status/feed.atom", cors(rt.handleAtomDefault))
+	mux.HandleFunc("GET /api/v1/status/{slug}/feed.rss", cors(rt.handleRSSBySlug))
+	mux.HandleFunc("GET /api/v1/status/{slug}/feed.atom", cors(rt.handleAtomBySlug))
 
 	// Setup and authentication.
 	mux.HandleFunc("GET /api/v1/setup/status", rt.handleSetupStatus)
@@ -93,9 +97,9 @@ func NewRouter(cfg RouterConfig) http.Handler {
 	mux.HandleFunc("PUT /api/v1/auth/password", cfg.Auth.RequireAuth(model.UserRoleViewer, rt.handleChangePassword))
 
 	// Public status and subscriptions.
-	mux.HandleFunc("GET /api/v1/status", rt.handlePublicStatusDefault)
-	mux.HandleFunc("GET /api/v1/status/{slug}", rt.handlePublicStatusBySlug)
-	mux.HandleFunc("GET /api/v1/status/{slug}/incidents", rt.handlePublicIncidents)
+	mux.HandleFunc("GET /api/v1/status", cors(rt.handlePublicStatusDefault))
+	mux.HandleFunc("GET /api/v1/status/{slug}", cors(rt.handlePublicStatusBySlug))
+	mux.HandleFunc("GET /api/v1/status/{slug}/incidents", cors(rt.handlePublicIncidents))
 	mux.HandleFunc("POST /api/v1/status/{slug}/subscribe", rt.handleSubscribe)
 	mux.HandleFunc("GET /api/v1/unsubscribe/{token}", rt.handleUnsubscribe)
 	mux.HandleFunc("GET /api/v1/subscribe/confirm/{token}", rt.handleConfirmSubscription)

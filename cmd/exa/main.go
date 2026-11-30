@@ -32,6 +32,7 @@ func main() {
 	host := flag.String("host", envOrDefault("HOST", "0.0.0.0"), "HTTP listen host")
 	dataDir := flag.String("data-dir", envOrDefault("DATA_DIR", "./data"), "SQLite data directory")
 	baseURL := flag.String("base-url", envOrDefault("BASE_URL", ""), "Public base URL")
+	corsOrigins := flag.String("cors-allowed-origins", envOrDefault("CORS_ALLOWED_ORIGINS", ""), "Origins allowed to read public read-only endpoints from a browser: comma list or *")
 	showVersion := flag.Bool("version", false, "Print version and exit")
 	flag.Parse()
 
@@ -92,6 +93,8 @@ func main() {
 		Version:    version,
 		StartedAt:  time.Now().UTC(),
 		TrustProxy: trustProxy,
+
+		CORSAllowedOrigins: *corsOrigins,
 	})
 
 	addr := net.JoinHostPort(*host, *port)
