@@ -257,7 +257,7 @@ func (rt *router) handleOverview(w http.ResponseWriter, r *http.Request) {
 
 		monCopy := m
 		if !isAdminCaller(r) {
-			monCopy.PushToken = ""
+			redactMonitorForViewer(&monCopy)
 		}
 
 		overviewMonitors = append(overviewMonitors, model.OverviewMonitor{

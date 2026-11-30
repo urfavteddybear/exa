@@ -5,12 +5,50 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"exa/internal/db"
 	"exa/internal/model"
 )
+
+// monitorSecretConfigKeys are config fields that commonly carry credentials for the monitored
+// system: HTTP headers (Authorization, API keys), request bodies, and raw TCP payloads.
+var monitorSecretConfigKeys = []string{"headers", "body", "send_data"}
+
+// redactMonitorForViewer hides credentials from read-only callers: the push token, secret-bearing
+// probe config, and any user:password embedded in the target URL.
+func redactMonitorForViewer(m *model.Monitor) {
+	m.PushToken = ""
+	if u, err := url.Parse(m.Target); err == nil && u.User != nil {
+		m.Target = u.Redacted()
+	}
+	var cfg map[string]any
+	if err := json.Unmarshal(m.Config, &cfg); err != nil || cfg == nil {
+		return
+	}
+	changed := false
+	for _, k := range monitorSecretConfigKeys {
+		switch v := cfg[k].(type) {
+		case map[string]any:
+			for hk := range v {
+				v[hk] = "********"
+			}
+			changed = changed || len(v) > 0
+		case string:
+			if v != "" {
+				cfg[k] = "********"
+				changed = true
+			}
+		}
+	}
+	if changed {
+		if b, err := json.Marshal(cfg); err == nil {
+			m.Config = b
+		}
+	}
+}
 
 func (rt *router) handleListMonitors(w http.ResponseWriter, r *http.Request) {
 	monitors, err := rt.cfg.Store.ListMonitors()
@@ -20,7 +58,7 @@ func (rt *router) handleListMonitors(w http.ResponseWriter, r *http.Request) {
 	}
 	if !isAdminCaller(r) {
 		for i := range monitors {
-			monitors[i].PushToken = ""
+			redactMonitorForViewer(&monitors[i])
 		}
 	}
 	writeJSON(w, http.StatusOK, monitors)
@@ -38,7 +76,7 @@ func (rt *router) handleGetMonitor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !isAdminCaller(r) {
-		mon.PushToken = ""
+		redactMonitorForViewer(mon)
 	}
 
 	now := time.Now().UTC()
