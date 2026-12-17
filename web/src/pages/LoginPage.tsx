@@ -21,7 +21,7 @@ export function LoginPage({ onLogin, onNavigate, theme, onToggleTheme }: LoginPa
     e.preventDefault();
     setError(null);
     if (!username.trim() || !password) {
-      setError('Enter your username and password.');
+      setError('Enter your username or email, and your password.');
       return;
     }
     setSubmitting(true);
@@ -57,13 +57,13 @@ export function LoginPage({ onLogin, onNavigate, theme, onToggleTheme }: LoginPa
 
             <form onSubmit={handleSubmit} class="form-grid">
               <label class="form-field form-field--full">
-                <span class="form-label">Username</span>
+                <span class="form-label">Username or email</span>
                 <input
                   type="text"
                   class="input"
                   required
                   autoComplete="username"
-                  placeholder="Your username"
+                  placeholder="Your username or email"
                   value={username}
                   onInput={(e) => setUsername((e.currentTarget as HTMLInputElement).value)}
                 />

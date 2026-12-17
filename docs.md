@@ -217,12 +217,13 @@ server {
 
 ## 4. Security & Operations
 
+- **Login log**: every checked login writes a `login successful` or `login failed` line to stdout (`docker compose logs exa`) with the submitted login, client IP, user agent, and failure reason; passwords are never logged. Attempts blocked by the rate limit are not logged. Behind a proxy, set `TRUST_PROXY=true` or the IP shown is the proxy's.
 - **Authentication & Sessions**: browser logins issue a random session token returned in the `exa_session` cookie (`HttpOnly`, `SameSite=Lax`, 7-day TTL) while storing only its SHA-256 hash in SQLite. API automation uses bearer tokens (`Authorization: Bearer exa_<hex>`).
 - **Roles**: `admin` has full access; `viewer` can read overview, monitors (with `push_token` redacted), groups, incidents, maintenances, and status pages, and cannot view or modify notification channels, subscribers, users, API keys, settings, or backups.
 - **Password Policy**: initial setup, user creation, and password updates require at least `10` characters. Changing password revokes all existing sessions for that user and reissues the current session.
 - **CSRF Protection**: state-changing (`POST`, `PUT`, `PATCH`, `DELETE`) requests authenticated via `exa_session` cookie validate `Sec-Fetch-Site` (`same-origin` / `none`) and `Origin` against the request `Host`.
 - **Rate & Connection Limits**:
-  - `POST /api/v1/auth/login`: 10 attempts per 5 minutes per IP, and 10 per 5 minutes per username
+  - `POST /api/v1/auth/login`: 10 attempts per 5 minutes per IP
   - `POST /api/v1/setup`: 5 attempts per 10 minutes per IP
   - `POST /api/v1/status/{slug}/subscribe`: 5 attempts per 10 minutes per IP; capped at 500 active subscribers per status page
   - `GET` / `POST /api/v1/push/{token}`: 120 requests per minute per IP
@@ -299,7 +300,7 @@ Badges loaded with `<img>` and requests made from your own server don't need COR
 |---|---|---|---|
 | `GET` | `/api/v1/setup/status` | Public | Returns `{"setup_completed":true|false}` |
 | `POST` | `/api/v1/setup` | Public (once) | Creates initial `admin` user + default status page and sets `exa_session` cookie. Body: `{"username","email","password","site_title"}` (`password` >= 10 chars). Returns `409` if already completed |
-| `POST` | `/api/v1/auth/login` | Public | Body: `{"username","password"}`. Sets `exa_session` cookie and returns `{"user":...}` |
+| `POST` | `/api/v1/auth/login` | Public | Body: `{"username","password"}`; `username` also accepts the account email (case-insensitive, rejected if several accounts share it). Sets `exa_session` cookie and returns `{"user":...}` |
 | `POST` | `/api/v1/auth/logout` | Public | Revokes current session token and clears `exa_session` cookie |
 | `GET` | `/api/v1/auth/me` | Viewer+ | Returns current user or API key principal |
 | `PUT` | `/api/v1/auth/password` | Session user (Viewer+) | Body: `{"current_password","new_password"}` (`new_password` >= 10 chars). Revokes old sessions and issues a new cookie |

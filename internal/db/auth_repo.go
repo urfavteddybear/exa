@@ -2,7 +2,9 @@ package db
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"exa/internal/model"
@@ -139,6 +141,21 @@ func (s *Store) GetUserByUsername(username string) (*model.User, error) {
 	return scanUser(s.db.QueryRow(
 		`SELECT id, username, email, password_hash, role, created_at FROM users WHERE username = ?`,
 		username,
+	))
+}
+
+// GetUserByLogin finds a user by exact username, then by email (case-insensitive).
+// Emails are not unique, so one shared by several accounts matches nobody.
+func (s *Store) GetUserByLogin(login string) (*model.User, error) {
+	u, err := s.GetUserByUsername(login)
+	if !errors.Is(err, ErrNotFound) || !strings.Contains(login, "@") {
+		return u, err
+	}
+	return scanUser(s.db.QueryRow(
+		`SELECT id, username, email, password_hash, role, created_at FROM users
+		 WHERE email = ?1 COLLATE NOCASE
+		   AND (SELECT COUNT(*) FROM users WHERE email = ?1 COLLATE NOCASE) = 1`,
+		login,
 	))
 }
 

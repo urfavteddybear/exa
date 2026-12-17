@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -343,6 +344,7 @@ func (rt *router) handleSetup(w http.ResponseWriter, r *http.Request) {
 func (rt *router) handleLogin(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r, rt.cfg.TrustProxy)
 	if !rt.loginIPLimiter.Allow(ip) {
+		// Not logged: the limiter is what keeps an attacker from flooding the log.
 		writeError(w, http.StatusTooManyRequests, "too many login attempts, try again later")
 		return
 	}
@@ -354,22 +356,31 @@ func (rt *router) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	// No per-username limiter: anyone could use it to lock the real admin out. The per-IP limit plus
 	// bcrypt and a 10-character minimum keep online guessing impractical.
-	username := strings.TrimSpace(req.Username)
+	login := strings.TrimSpace(req.Username)
+	// Client-controlled values are truncated so one request can't write a huge log line.
+	log := slog.With("login", fmt.Sprintf("%.100s", login), "ip", ip, "user_agent", fmt.Sprintf("%.200s", r.UserAgent()))
 
-	user, err := rt.cfg.Store.GetUserByUsername(username)
+	user, err := rt.cfg.Store.GetUserByLogin(login)
+	if err != nil && !errors.Is(err, db.ErrNotFound) {
+		writeInternalError(w, r, "login user lookup failed", err)
+		return
+	}
 	if err != nil {
 		auth.VerifyDummyPassword(req.Password)
-		writeError(w, http.StatusUnauthorized, "invalid username or password")
+		log.Warn("login failed", "reason", "unknown user")
+		writeError(w, http.StatusUnauthorized, "invalid username, email, or password")
 		return
 	}
 	if !auth.VerifyPassword(user.PasswordHash, req.Password) {
-		writeError(w, http.StatusUnauthorized, "invalid username or password")
+		log.Warn("login failed", "reason", "wrong password")
+		writeError(w, http.StatusUnauthorized, "invalid username, email, or password")
 		return
 	}
 	if err := rt.cfg.Auth.CreateSessionCookie(w, r, user.ID); err != nil {
 		writeInternalError(w, r, "create session failed", err)
 		return
 	}
+	log.Info("login successful", "username", user.Username, "role", user.Role)
 	writeJSON(w, http.StatusOK, map[string]any{"user": user})
 }
 
